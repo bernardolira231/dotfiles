@@ -34,6 +34,12 @@ if [[ ! -x "$HOME/.local/bin/claude" ]]; then
   curl -fsSL https://claude.ai/install.sh | bash || echo "WARNING: Claude Code install failed." >&2
 fi
 
+# herdr-core (hc) backs the Herdr mobile app; it is not in Homebrew.
+if [[ ! -x "$HOME/.local/bin/herdr-core" ]]; then
+  echo "==> Installing herdr-core"
+  curl -fsSL https://releases.herdr.dev/core/install.sh | sh || echo "WARNING: herdr-core install failed." >&2
+fi
+
 if [[ ! -d "$HOME/.oh-my-zsh" ]]; then
   echo "==> Installing Oh My Zsh"
   RUNZSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
@@ -62,4 +68,9 @@ Done. Manual steps:
   - Install apps not in Homebrew: Karabiner-Elements, Jump Desktop Connect, Tailscale.
   - Log in to Claude Code, OpenCode, Pi, GitHub (gh auth login) and Tailscale.
   - Open AeroSpace once: it starts SketchyBar and borders on launch.
+  - Headless machines: SSH sessions cannot read the login keychain, so run
+    `claude setup-token` and put `export CLAUDE_CODE_OAUTH_TOKEN=...` in
+    ~/.config/secrets.zsh (chmod 600, never committed).
+  - Start the hc server from a local terminal (`hc server restart`) so it can
+    read the keychain; one started by the Herdr mobile app over SSH cannot.
 EOF

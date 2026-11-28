@@ -26,8 +26,12 @@ chezmoi diff
 bash "$(chezmoi source-path)/bootstrap.sh"
 ```
 
-`bootstrap.sh` installs Homebrew, the `Brewfile`, Oh My Zsh and TPM, then runs
-`chezmoi apply` and prints the remaining manual steps.
+`bootstrap.sh` installs Homebrew, the `Brewfile`, Claude Code, herdr-core, Oh My
+Zsh and TPM, then runs `chezmoi apply` and prints the remaining manual steps.
+
+`.zshenv` puts Homebrew and `~/.local/bin` on the `PATH` for non-interactive
+shells (SSH commands, the Herdr mobile app) and sources `~/.config/secrets.zsh`
+when it exists. That file holds machine-local secrets and is never committed.
 
 `run_onchange_after_macos-defaults.sh` applies the macOS preferences (Dock,
 Finder, trackpad, keyboard). chezmoi re-runs it whenever the script changes.
