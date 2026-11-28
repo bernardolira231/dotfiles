@@ -8,6 +8,14 @@ case ":$PATH:" in
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
 
+# OrbStack CLI tools (docker, docker-compose, credential helpers).
+if [ -d "$HOME/.orbstack/bin" ]; then
+  case ":$PATH:" in
+    *":$HOME/.orbstack/bin:"*) ;;
+    *) export PATH="$PATH:$HOME/.orbstack/bin" ;;
+  esac
+fi
+
 # Machine-local secrets (e.g. CLAUDE_CODE_OAUTH_TOKEN on headless machines).
 # Never managed by chezmoi.
 if [ -r "$HOME/.config/secrets.zsh" ]; then
