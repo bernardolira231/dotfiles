@@ -3,7 +3,6 @@ tap "cloudflare/cloudflare", trusted: true
 tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae", trusted: true
 tap "gentleman-programming/tap", "https://github.com/Gentleman-Programming/homebrew-tap", trusted: true
 tap "nikitabobko/tap", trusted: true
-tap "rjyo/moshi", trusted: true
 tap "steipete/tap", trusted: { casks: ["codexbar"] }
 # Improved shell history for zsh, bash, fish and nushell
 brew "atuin"
@@ -11,6 +10,8 @@ brew "atuin"
 cask "azure-cli"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
+# Resource monitor. C++ version and continuation of bashtop and bpytop
+brew "btop"
 # Multi-shell multi-command argument completer
 brew "carapace"
 # Manage your dotfiles across multiple diverse machines, securely
@@ -39,6 +40,8 @@ brew "jq"
 brew "lazygit"
 # Clone of ls with colorful output, file type icons, and more
 brew "lsd"
+# Apple Silicon Mac terminal-based system monitor (CPU, GPU, power)
+brew "mactop"
 # Remote terminal application
 brew "mosh"
 # Ambitious Vim-fork focused on extensibility and agility
@@ -89,8 +92,6 @@ brew "felixkratz/formulae/sketchybar"
 brew "gentleman-programming/tap/engram", trusted: true
 # Gentleman Guardian Angel - Provider-agnostic code review using AI (Claude, Gemini, Codex, OpenCode, Ollama)
 brew "gentleman-programming/tap/gga", trusted: true
-# Portable daemon + CLI that bridges AI coding agents to the Moshi mobile app
-brew "rjyo/moshi/moshi-hook"
 # AeroSpace is an i3-like tiling window manager for macOS
 cask "nikitabobko/tap/aerospace"
 # Menu bar app for tracking agentic coding limits and usage
