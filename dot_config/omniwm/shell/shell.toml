@@ -4,7 +4,7 @@ profile = "default"
 
 [profiles.default]
 center = []
-leading = ["apple-menu", "app-menu", "omniwm", "workspaces", "scratchpads", "system-stats"]
+leading = ["apple-menu", "app-menu", "omniwm", "workspaces", "scratchpads", "system-stats", "calendar"]
 theme = "rose-pine"
 trailing = []
 
@@ -33,6 +33,18 @@ showAccentHighlights = true
 showItemBackgrounds = false
 solidBlackBackground = false
 transparentBackground = false
+
+[[profiles.default.monitorBarOverrides]]
+id = "9050E4C3-B3ED-4052-A1DC-B37F7EB3E79B"
+monitorDisplayUUID = "98342633-5D68-443A-BDAC-FF4464233D25"
+monitorName = "M27Q"
+notchMode = "off"
+
+[[profiles.default.monitorBarOverrides]]
+id = "03591A01-D55B-480E-9F24-1F74A7631A45"
+monitorDisplayUUID = "8EE54B0E-2843-49F5-919E-883A991FDE5E"
+monitorName = "ZOWIE XL LCD"
+notchMode = "off"
 
 [profiles.lake]
 center = ["workspaces"]

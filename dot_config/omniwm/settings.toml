@@ -106,6 +106,12 @@ shell = "system"
 shellExecutable = ""
 terminal = "terminal"
 
+[monitors]
+
+[[monitors.ranking]]
+displayUUID = "98342633-5D68-443A-BDAC-FF4464233D25"
+name = "M27Q"
+
 [mouseWarp]
 constrainToArrangement = false
 enabled = false
@@ -1174,6 +1180,10 @@ id = "toggleOverview"
 [[hotkeys]]
 binding = "Unassigned"
 id = "toggleSystemStats"
+
+[[hotkeys]]
+binding = "Unassigned"
+id = "toggleShellWidget.calendar"
 
 [[hotkeys]]
 binding = "Option+Shift+M"
