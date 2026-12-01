@@ -1,0 +1,81 @@
+profile = "default"
+
+[profiles]
+
+[profiles.default]
+center = []
+leading = ["apple-menu", "app-menu", "omniwm", "workspaces", "scratchpads", "system-stats"]
+theme = "rose-pine"
+trailing = []
+
+[profiles.default.hiddenBar]
+enabled = false
+
+[profiles.default.island]
+fullscreen = "hide"
+root = "lake"
+
+[[profiles.default.island.components]]
+id = "music"
+widget = "media"
+
+[profiles.default.widgets]
+
+[profiles.default.widgets.stats]
+variant = "gauge"
+
+[profiles.default.workspaceBar]
+backgroundOpacity = 0
+fullWidth = false
+height = 26.0
+position = "overlappingMenuBar"
+showAccentHighlights = true
+showItemBackgrounds = false
+solidBlackBackground = false
+transparentBackground = false
+
+[profiles.lake]
+center = ["workspaces"]
+leading = []
+theme = "rose-pine"
+trailing = []
+
+[profiles.lake.hiddenBar]
+enabled = false
+
+[profiles.lake.island]
+components = []
+displays = "notch"
+fullscreen = "hide"
+root = "lake"
+
+[profiles.lake.widgets]
+
+[profiles.lake.widgets.lake]
+appearance = "translucent"
+hoverPreview = false
+radius = 16.0
+width = 380.0
+
+[profiles.lake.widgets.scratchpads]
+shownWindows = 2.0
+
+[profiles.lake.widgets.workspaces]
+compact = false
+indicator = "pills"
+
+[profiles.lake.workspaceBar]
+backgroundOpacity = 0
+fullWidth = false
+hideEmptyWorkspaces = true
+position = "overlappingMenuBar"
+reserveLayoutSpace = false
+showItemBackgrounds = true
+transparentBackground = true
+xOffset = 205
+yOffset = 38
+
+[weather]
+city = "Zapopan"
+refresh = 15.0
+units = "celsius"
