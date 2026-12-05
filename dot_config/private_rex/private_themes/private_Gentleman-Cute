@@ -1,0 +1,24 @@
+# Gentleman-Cute for Rex (Ghostty format)
+# Adapted from Gentle Shell Gentleman-Cute.json
+background = #060407
+foreground = #F6EFF3
+cursor-color = #F095C8
+cursor-text = #060407
+selection-background = #28121E
+selection-foreground = #F6EFF3
+palette = 0=#100A0F
+palette = 1=#FF718F
+palette = 2=#B4E7C7
+palette = 3=#E0C27A
+palette = 4=#A9C7EE
+palette = 5=#C96AA2
+palette = 6=#C4DAF6
+palette = 7=#D2CBD0
+palette = 8=#76616B
+palette = 9=#FF718F
+palette = 10=#B4E7C7
+palette = 11=#F2B86D
+palette = 12=#C4DAF6
+palette = 13=#FFB1DD
+palette = 14=#A9C7EE
+palette = 15=#F6EFF3
