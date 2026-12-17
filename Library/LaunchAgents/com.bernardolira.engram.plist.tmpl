@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  engram local daemon with cloud autosync.
+  Runs through zsh so ~/.zshenv provides PATH (brew shellenv) and the
+  ENGRAM_CLOUD_* variables from ~/.config/secrets.zsh. No secrets here.
+  Loaded by run_onchange_after_engram-launchagent.sh.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.bernardolira.engram</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-c</string>
+		<string>exec engram serve 7437</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>{{ .chezmoi.homeDir }}</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>{{ .chezmoi.homeDir }}/.engram/launchd.log</string>
+	<key>StandardErrorPath</key>
+	<string>{{ .chezmoi.homeDir }}/.engram/launchd.log</string>
+</dict>
+</plist>

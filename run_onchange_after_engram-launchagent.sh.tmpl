@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# (Re)load the engram LaunchAgent (local daemon + cloud autosync).
+# chezmoi re-runs this script whenever the plist template changes:
+# plist sha256: {{ include "Library/LaunchAgents/com.bernardolira.engram.plist.tmpl" | sha256sum }}
+set -u
+
+label="com.bernardolira.engram"
+plist="$HOME/Library/LaunchAgents/$label.plist"
+domain="gui/$(id -u)"
+port=7437
+
+[ -f "$plist" ] || exit 0
+command -v engram >/dev/null 2>&1 || exit 0
+
+echo "engram: (re)loading LaunchAgent $label"
+
+# Stop a pidfile daemon started with `engram run -d`, if any.
+engram stop >/dev/null 2>&1 || true
+launchctl bootout "$domain/$label" >/dev/null 2>&1 || true
+# bootout is asynchronous; give launchd a moment before bootstrapping again.
+sleep 1
+
+if ! launchctl bootstrap "$domain" "$plist"; then
+  echo "engram: WARNING: launchctl bootstrap failed for $plist" >&2
+  exit 0
+fi
+
+healthy=0
+for _ in $(seq 1 20); do
+  if curl -fsS --max-time 2 "http://127.0.0.1:$port/health" >/dev/null 2>&1; then
+    healthy=1
+    break
+  fi
+  sleep 1
+done
+
+# PID launchd started (zsh exec's engram, so it is the listener's PID).
+job_pid=$(launchctl print "$domain/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }')
+listeners=$(lsof -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+
+if [ -n "$listeners" ] && [ "$listeners" != "${job_pid:-none}" ]; then
+  echo "engram: WARNING: port $port is held by PID(s) $listeners, not by the LaunchAgent (pid ${job_pid:-none})." >&2
+  echo "engram: stop that process, then run: launchctl kickstart -k $domain/$label" >&2
+elif [ "$healthy" -ne 1 ]; then
+  echo "engram: WARNING: daemon not healthy on port $port after 20s; see ~/.engram/launchd.log" >&2
+fi
+engram ps || true
+exit 0

@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# engram-upgrade: back up, upgrade and restart engram, then verify cloud sync.
+# Meant to run from an interactive zsh (so ENGRAM_CLOUD_* are in the env).
+set -euo pipefail
+
+LABEL="com.bernardolira.engram"
+DOMAIN="gui/$(id -u)"
+PORT=7437
+HEALTH_URL="http://127.0.0.1:$PORT/health"
+DB="$HOME/.engram/engram.db"
+BACKUP_DIR="$HOME/backups/engram"
+CLOUD_DIR="$HOME/services/engram-cloud"
+CLOUD_ENV="$CLOUD_DIR/.env"
+CLOUD_HEALTH_URL="http://127.0.0.1:18080/health"
+
+usage() {
+  cat <<'EOF'
+Usage: engram-upgrade [--status] [--no-brew] [--cloud] [-h|--help]
+
+Without flags:
+  1. back up ~/.engram/engram.db to ~/backups/engram and run integrity_check
+  2. brew upgrade engram
+  3. restart the daemon (LaunchAgent com.bernardolira.engram, or pidfile daemon)
+  4. wait for /health and check server version == CLI version
+  5. wait (up to ~120s) for a fresh successful cloud sync in sync_state
+
+Options:
+  --status    Only show `engram ps` and the cloud sync_state row; exit 1 if unhealthy.
+  --no-brew   Skip `brew upgrade engram`.
+  --cloud     Cloud host only (~/services/engram-cloud): also pg_dump the cloud DB,
+              bump ENGRAM_IMAGE in .env to the CLI version, pull and restart `cloud`.
+  -h, --help  Show this help.
+EOF
+}
+
+step() { printf '\n==> %s\n' "$*"; }
+info() { printf '    %s\n' "$*"; }
+warn() { printf 'WARNING: %s\n' "$*" >&2; }
+die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- flags ----
+# Validated before any side effect.
+mode=upgrade
+do_brew=1
+do_cloud=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --status)  mode=status ;;
+    --no-brew) do_brew=0 ;;
+    --cloud)   do_cloud=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; die "unknown argument: $1" ;;
+  esac
+  shift
+done
+
+if [ "$do_cloud" -eq 1 ]; then
+  [ -f "$CLOUD_ENV" ] || die "--cloud: $CLOUD_ENV not found; --cloud only runs on the cloud host. Nothing was changed."
+  command -v docker-compose >/dev/null 2>&1 || die "--cloud: docker-compose not found. Nothing was changed."
+fi
+command -v engram >/dev/null 2>&1 || die "engram not found in PATH"
+command -v sqlite3 >/dev/null 2>&1 || die "sqlite3 not found in PATH"
+
+# -------------------------------------------------------------- helpers ----
+cli_version() { engram version 2>/dev/null | awk '{ print $2; exit }'; }
+
+server_version() {
+  curl -fsS --max-time 2 "$HEALTH_URL" 2>/dev/null \
+    | sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p'
+}
+
+sync_row() {
+  sqlite3 -readonly -header -line "$DB" \
+    "SELECT target_key, lifecycle, consecutive_failures, last_success_at, last_error
+       FROM sync_state WHERE target_key = 'cloud';"
+}
+
+# Prints 1 when the cloud row is healthy (and, if $1 is an epoch, synced since then).
+sync_ok() {
+  local since_clause=""
+  [ -n "${1:-}" ] && since_clause="AND last_success_at >= datetime($1, 'unixepoch')"
+  sqlite3 -readonly "$DB" \
+    "SELECT count(*) FROM sync_state
+      WHERE target_key = 'cloud' AND lifecycle = 'healthy'
+        AND consecutive_failures = 0 $since_clause;" 2>/dev/null || echo 0
+}
+
+listener_pids() { lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//'; }
+
+# Read one key from the cloud .env without printing or sourcing the file.
+env_value() {
+  grep -E "^$1=" "$CLOUD_ENV" | head -n 1 | cut -d= -f2- | tr -d "\"'" || true
+}
+
+dc() { (cd "$CLOUD_DIR" && docker-compose -p engram-cloud "$@"); }
+
+# --------------------------------------------------------------- status ----
+if [ "$mode" = status ]; then
+  step "Daemon"
+  engram ps || true
+  step "Cloud sync_state"
+  row=$(sync_row) || die "could not read sync_state from $DB"
+  if [ -z "$row" ]; then
+    warn "no 'cloud' row in sync_state"
+    exit 1
+  fi
+  printf '%s\n' "$row"
+  if [ -z "$(server_version)" ]; then
+    warn "daemon /health not reachable on port $PORT"
+    exit 1
+  fi
+  if [ "$(sync_ok)" != 1 ]; then
+    warn "cloud sync is not healthy"
+    exit 1
+  fi
+  info "OK"
+  exit 0
+fi
+
+# -------------------------------------------------------------- upgrade ----
+start_epoch=$(date +%s)
+ts=$(date +%Y%m%d-%H%M%S)
+mkdir -p "$BACKUP_DIR"
+
+step "Backing up local store"
+[ -f "$DB" ] || die "$DB not found"
+host=$(scutil --get LocalHostName 2>/dev/null || hostname -s)
+db_backup="$BACKUP_DIR/engram-$host-$ts.db"
+sqlite3 "$DB" ".backup '$db_backup'" || die "sqlite3 .backup failed"
+# The copy keeps the store's WAL mode; switch it to a self-contained file so
+# it can be checked (and later opened) without -wal/-shm side files.
+sqlite3 "$db_backup" "PRAGMA journal_mode=DELETE;" >/dev/null || die "could not finalize $db_backup"
+check=$(sqlite3 "$db_backup" "PRAGMA integrity_check;" 2>&1 || true)
+[ "$check" = ok ] || die "integrity_check on $db_backup returned: $check"
+rm -f "$db_backup-shm" "$db_backup-wal"
+info "$db_backup (integrity ok)"
+
+if [ "$do_brew" -eq 1 ]; then
+  step "brew upgrade engram"
+  if ! brew upgrade engram; then
+    # "already installed" exits 0; a non-zero exit is still tolerated if the
+    # binary works, since brew often exits non-zero for unrelated warnings.
+    warn "brew upgrade engram exited non-zero; continuing if engram still runs"
+  fi
+  hash -r
+fi
+cli=$(cli_version)
+[ -n "$cli" ] || die "could not determine CLI version from 'engram version'"
+info "CLI version: $cli"
+
+if [ "$do_cloud" -eq 1 ]; then
+  step "Backing up cloud Postgres"
+  pg_user=$(env_value POSTGRES_USER); pg_user=${pg_user:-engram}
+  pg_db=$(env_value POSTGRES_DB);     pg_db=${pg_db:-engram_cloud}
+  pg_backup="$BACKUP_DIR/cloud-$ts.sql.gz"
+  if ! dc exec -T postgres pg_dump -U "$pg_user" "$pg_db" | gzip > "$pg_backup"; then
+    die "pg_dump failed (partial file: $pg_backup)"
+  fi
+  header=$(gzip -dc "$pg_backup" 2>/dev/null | head -n 5 || true)
+  printf '%s\n' "$header" | grep -q '^-- PostgreSQL database dump' \
+    || die "$pg_backup does not look like a pg_dump (header check failed)"
+  info "$pg_backup"
+
+  step "Cloud image"
+  tag="v$cli"
+  cur_image=$(env_value ENGRAM_IMAGE)
+  [ -n "$cur_image" ] || die "no ENGRAM_IMAGE line in $CLOUD_ENV"
+  repo=${cur_image%:*}
+  if [ "$cur_image" = "$repo:$tag" ]; then
+    info "ENGRAM_IMAGE already $cur_image; skipping pull/restart"
+  else
+    env_backup="$CLOUD_ENV.bak-$ts"
+    cp -p "$CLOUD_ENV" "$env_backup"
+    sed -i '' -E "s|^ENGRAM_IMAGE=.*$|ENGRAM_IMAGE=$repo:$tag|" "$CLOUD_ENV"
+    info "ENGRAM_IMAGE: $cur_image -> $repo:$tag (previous .env saved as $(basename "$env_backup"))"
+    if ! dc pull cloud; then
+      cp -p "$env_backup" "$CLOUD_ENV"
+      die "docker-compose pull failed; .env restored from $(basename "$env_backup")"
+    fi
+    dc up -d cloud || die "docker-compose up -d cloud failed (previous .env: $(basename "$env_backup"))"
+    info "waiting for $CLOUD_HEALTH_URL (up to 180s)"
+    ok=0
+    for _ in $(seq 1 90); do
+      body=$(curl -fsS --max-time 2 "$CLOUD_HEALTH_URL" 2>/dev/null || true)
+      if printf '%s' "$body" | grep -q '"status":"ok"'; then ok=1; break; fi
+      sleep 2
+    done
+    [ "$ok" -eq 1 ] || die "engram-cloud not healthy after 180s; check: docker-compose -p engram-cloud logs cloud"
+    info "engram-cloud healthy"
+  fi
+fi
+
+step "Restarting daemon"
+if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+  launchctl kickstart -k "$DOMAIN/$LABEL"
+  info "kickstarted LaunchAgent $LABEL"
+elif engram ps 2>/dev/null | grep -q '^running (pid'; then
+  engram restart
+  warn "LaunchAgent $LABEL is not loaded; restarted the pidfile daemon instead"
+else
+  pids=$(listener_pids)
+  if [ -n "$pids" ]; then
+    die "port $PORT is held by an unmanaged listener (PID $pids). Stop it, then load the agent:
+  launchctl bootstrap $DOMAIN ~/Library/LaunchAgents/$LABEL.plist
+or start a daemon from a fresh shell: engram run -d"
+  fi
+  die "no engram daemon found. Load the agent:
+  launchctl bootstrap $DOMAIN ~/Library/LaunchAgents/$LABEL.plist
+or start one from a fresh shell: engram run -d"
+fi
+
+step "Checking health and versions"
+sleep 2
+server=""
+for _ in $(seq 1 30); do
+  server=$(server_version)
+  [ -n "$server" ] && break
+  sleep 1
+done
+[ -n "$server" ] || die "daemon /health not reachable on port $PORT after 30s"
+info "server $server; CLI $cli"
+[ "$server" = "$cli" ] || die "server version ($server) differs from CLI version ($cli)"
+
+step "Waiting for cloud sync (up to 120s)"
+synced=0
+for _ in $(seq 1 60); do
+  if [ "$(sync_ok "$start_epoch")" = 1 ]; then synced=1; break; fi
+  sleep 2
+done
+row=$(sync_row || true)
+if [ "$synced" -ne 1 ]; then
+  warn "no successful cloud sync since $(date -r "$start_epoch" '+%F %T') within 120s"
+  printf '%s\n' "${row:-<no cloud row in sync_state>}" >&2
+  exit 1
+fi
+printf '%s\n' "$row"
+step "Done"
